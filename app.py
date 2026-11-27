@@ -121,7 +121,6 @@ def tramos_cobertura_simulada(coordenadas, focos, progreso):
     return tramos
 
 
-
 def normalizar(texto):
     if not isinstance(texto, str): return ""
     return unicodedata.normalize('NFKD', texto).encode('ASCII', 'ignore').decode('utf-8').strip().upper()
@@ -310,27 +309,20 @@ else:
 
 perfil_usuario = st.sidebar.radio(
     "Seleccionar rol operativo",
-    ["Centro de control · Mapa", "Simulador de eficiencia", "Soy conductor · Mi turno", "Soy barrendero · Reporte"]
+    ["Centro de control · Mapa", "Simulador de eficiencia", "Soy conductor · Mi turno", "Reporte"]
 )
 
 # ---------------------------------------------------------
-# Módulo 1: formulario móvil para cuadrillas
+# Módulo 1: formulario móvil para cuadrillas (Reporte)
 # ---------------------------------------------------------
-if perfil_usuario == "Soy barrendero · Reporte":
+if perfil_usuario == "Reporte":
     if os.path.exists("logo.png"):
         st.image("logo.png", width=150)
     else:
         st.title("G.I.R.A.R.")
         
     st.subheader("Reporte operativo de cuadrilla")
-    st.caption("interfaz ligera de relevamiento en tiempo real.")
-
-    st.markdown("""
-    <style>
-    div[data-testid="stSegmentedControl"] button {min-height: 48px; padding: 10px 16px;}
-    div[data-testid="stCheckbox"] {padding: 5px 0;}
-    </style>
-    """, unsafe_allow_html=True)
+    st.caption("Interfaz ligera de relevamiento en tiempo real.")
 
     zona_operario = st.selectbox(
         "Zona de concesión asignada",
@@ -342,8 +334,6 @@ if perfil_usuario == "Soy barrendero · Reporte":
     st.markdown("**Ubicación del reporte**")
     st.caption("Tu ubicación se adjuntará automáticamente al enviar el registro, "
                "si autorizás el acceso a la ubicación de tu dispositivo.")
-    # La geolocalización requiere permiso del navegador y HTTPS (Streamlit Cloud).
-    # Instalación: agregar streamlit-geolocation a requirements.txt.
     try:
         from streamlit_geolocation import streamlit_geolocation
         geolocalizacion = streamlit_geolocation()
@@ -364,42 +354,108 @@ if perfil_usuario == "Soy barrendero · Reporte":
         st.caption("📍 Esperando permiso o señal de ubicación. "
                    "Activá la ubicación del dispositivo y autorizá al navegador.")
 
-    st.markdown("**¿El contenedor está lleno o desbordado?**")
-    contenedor_lleno = st.segmented_control(
-        "Contenedor", ["Sí", "No"], default=None,
-        selection_mode="single", label_visibility="collapsed",
-        key="operario_contenedor"
-    )
+    st.markdown("**Estado del contenedor**")
+    st.caption("Seleccioná una opción:")
 
-    st.markdown("**¿El sumidero está obstruido?**")
-    sumidero_obstruido = st.segmented_control(
-        "Sumidero", ["Sí", "No"], default=None,
-        selection_mode="single", label_visibility="collapsed",
-        key="operario_sumidero"
-    )
+    if "estado_contenedor" not in st.session_state:
+        st.session_state["estado_contenedor"] = None
 
-    st.markdown("**¿Hay residuos fuera del contenedor?**")
-    residuos_fuera = st.segmented_control(
-        "Residuos fuera", ["Sí", "No"], default=None,
-        selection_mode="single", label_visibility="collapsed",
-        key="operario_residuos"
-    )
+    estado_actual = st.session_state["estado_contenedor"]
+    op_desb = "1" if estado_actual in (None, "Contenedor desbordado") else "0.45"
+    op_llen = "1" if estado_actual in (None, "Contenedor lleno") else "0.45"
+    op_cap = "1" if estado_actual in (None, "Contenedor con capacidad") else "0.45"
 
-    st.markdown("**Material excedente observado**")
-    st.caption("Seleccioná todas las opciones que correspondan.")
-    materiales = ["Orgánicos", "Papel / cartón", "Plásticos",
-                  "Vidrio", "Escombros", "Otros"]
-    tipo_material = []
-    columnas = st.columns(2)
-    for i, material in enumerate(materiales):
-        with columnas[i % 2]:
-            if st.checkbox(material, key=f"material_{i}"):
-                tipo_material.append(material)
+    borde_desb = "3px solid #ffffff" if estado_actual == "Contenedor desbordado" else "2px solid #b91c1c"
+    borde_llen = "3px solid #ffffff" if estado_actual == "Contenedor lleno" else "2px solid #ca8a04"
+    borde_cap = "3px solid #ffffff" if estado_actual == "Contenedor con capacidad" else "2px solid #15803d"
 
+    st.markdown(f"""
+    <style>
+    div.st-key-btn_desbordado button {{
+        background-color: #dc2626 !important;
+        border: {borde_desb} !important;
+        border-radius: 999px !important;
+        min-height: 54px !important;
+        opacity: {op_desb};
+        transition: all 0.15s ease-in-out;
+    }}
+    div.st-key-btn_desbordado button, div.st-key-btn_desbordado button p {{
+        color: #ffffff !important;
+        font-weight: 700 !important;
+        font-size: 1.05rem !important;
+    }}
+    div.st-key-btn_desbordado button:hover {{
+        background-color: #b91c1c !important;
+        opacity: 1;
+    }}
+
+    div.st-key-btn_lleno button {{
+        background-color: #facc15 !important;
+        border: {borde_llen} !important;
+        border-radius: 999px !important;
+        min-height: 54px !important;
+        opacity: {op_llen};
+        transition: all 0.15s ease-in-out;
+    }}
+    div.st-key-btn_lleno button, div.st-key-btn_lleno button p {{
+        color: #111827 !important;
+        font-weight: 700 !important;
+        font-size: 1.05rem !important;
+    }}
+    div.st-key-btn_lleno button:hover {{
+        background-color: #eab308 !important;
+        opacity: 1;
+    }}
+
+    div.st-key-btn_capacidad button {{
+        background-color: #16a34a !important;
+        border: {borde_cap} !important;
+        border-radius: 999px !important;
+        min-height: 54px !important;
+        opacity: {op_cap};
+        transition: all 0.15s ease-in-out;
+    }}
+    div.st-key-btn_capacidad button, div.st-key-btn_capacidad button p {{
+        color: #ffffff !important;
+        font-weight: 700 !important;
+        font-size: 1.05rem !important;
+    }}
+    div.st-key-btn_capacidad button:hover {{
+        background-color: #15803d !important;
+        opacity: 1;
+    }}
+    </style>
+    """, unsafe_allow_html=True)
+
+    with st.container(key="btn_desbordado"):
+        label_desb = "✓ Contenedor desbordado" if estado_actual == "Contenedor desbordado" else "Contenedor desbordado"
+        if st.button(label_desb, use_container_width=True):
+            st.session_state["estado_contenedor"] = "Contenedor desbordado"
+            st.rerun()
+
+    with st.container(key="btn_lleno"):
+        label_llen = "✓ Contenedor lleno" if estado_actual == "Contenedor lleno" else "Contenedor lleno"
+        if st.button(label_llen, use_container_width=True):
+            st.session_state["estado_contenedor"] = "Contenedor lleno"
+            st.rerun()
+
+    with st.container(key="btn_capacidad"):
+        label_cap = "✓ Contenedor con capacidad" if estado_actual == "Contenedor con capacidad" else "Contenedor con capacidad"
+        if st.button(label_cap, use_container_width=True):
+            st.session_state["estado_contenedor"] = "Contenedor con capacidad"
+            st.rerun()
+
+    st.markdown("---")
+    st.markdown("**Observaciones de campo (opcional)**")
     observaciones = st.text_area(
         "Observaciones de campo (opcional)",
-        placeholder="Agregá un detalle solamente si es necesario.",
-        height=72
+        placeholder="Agregá un detalle escrito si es necesario o grabá un audio abajo.",
+        height=72,
+        label_visibility="collapsed"
+    )
+    audio_observacion = st.audio_input(
+        "🎙️ Grabar nota de voz (opcional)",
+        key="audio_observacion"
     )
 
     enviar_reporte = st.button(
@@ -407,8 +463,9 @@ if perfil_usuario == "Soy barrendero · Reporte":
         type="primary", use_container_width=True
     )
     if enviar_reporte:
-        if any(x is None for x in [contenedor_lleno, sumidero_obstruido, residuos_fuera]):
-            st.error("Respondé las tres preguntas con Sí o No antes de enviar.")
+        estado_seleccionado = st.session_state.get("estado_contenedor")
+        if estado_seleccionado is None:
+            st.error("Seleccioná una de las tres opciones de estado del contenedor antes de enviar.")
         elif not ubicacion_lista:
             st.error("No se pudo adjuntar la ubicación. Activá la ubicación del "
                      "dispositivo, autorizá el acceso en el navegador e intentá nuevamente.")
@@ -419,16 +476,12 @@ if perfil_usuario == "Soy barrendero · Reporte":
                 "latitud": float(latitud),
                 "longitud": float(longitud),
                 "precision_m": geolocalizacion.get("accuracy"),
-                "contenedor_lleno": contenedor_lleno,
-                "sumidero_obstruido": sumidero_obstruido,
-                "residuos_fuera": residuos_fuera,
-                "materiales": ", ".join(tipo_material),
-                "observaciones": observaciones.strip()
+                "estado_contenedor": estado_seleccionado,
+                "observaciones": observaciones.strip(),
+                "audio_adjunto": audio_observacion is not None
             }
-            # La versión previa solo mostraba un mensaje, sin persistir el reporte.
-            # Este registro queda disponible en la sesión hasta integrar un backend.
             st.session_state.setdefault("reportes_operario", []).append(reporte)
-            st.success("Reporte registrado en esta sesión con ubicación adjunta.")
+            st.success(f"Reporte registrado ({estado_seleccionado}) con ubicación adjunta.")
             st.caption("Pendiente: conectar un almacenamiento central persistente "
                        "para que despacho reciba los reportes entre dispositivos.")
 
@@ -468,8 +521,6 @@ elif perfil_usuario == "Centro de control · Mapa":
         archivo_zonas = "zonas-de-recoleccion-de-residuos-humedos_clean.xlsx"
 
         def corregir_wkt_sin_comas(geometria):
-            # El archivo recibido tiene pares X/Y separados por espacios,
-            # sin comas entre pares de coordenadas.
             def corregir_anillo(match):
                 valores = re.findall(
                     r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?", match.group(1)
@@ -507,15 +558,10 @@ elif perfil_usuario == "Centro de control · Mapa":
                         punto = poligono.representative_point()
                         metodo_punto = "interior del polígono"
                     except Exception:
-                        # Algunas celdas del Excel están truncadas y no cierran
-                        # el WKT. En esos casos se obtiene un centro aproximado
-                        # a partir de los pares de coordenadas que sí existen.
                         valores = re.findall(
                             r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?",
                             geometria_txt
                         )
-                        # Si la celda terminó en un decimal incompleto (p. ej. -34.)
-                        # se descarta ese último valor antes de formar pares X/Y.
                         if geometria_txt.rstrip().endswith(".") and valores:
                             valores = valores[:-1]
                         if len(valores) % 2:
@@ -581,8 +627,6 @@ elif perfil_usuario == "Centro de control · Mapa":
             if barrio_seleccionado not in ["Todos los Barrios", "Todos los Barrios de la Zona"]:
                 df = df[df['barrio'] == barrio_seleccionado]
 
-        # Punto de referencia geográfico de la zona, obtenido del Excel original.
-        # No se requiere geocodificación ni ingreso manual de coordenadas.
         datos_zona = df_disposicion[
             df_disposicion["zona"].astype(str).str.upper()
             == zona_seleccionada.split(" (")[0].upper()
@@ -599,7 +643,6 @@ elif perfil_usuario == "Centro de control · Mapa":
         st.caption("Marcador verde: punto de referencia aproximado de la zona. "
                    "No representa una estación de transferencia verificada.")
 
-        # Geometría de la región operativa (se reutiliza para filtrar y validar el recorrido).
         poligono_zona_trabajo = None
 
         # Fusión de polígonos
@@ -670,7 +713,6 @@ elif perfil_usuario == "Centro de control · Mapa":
             
         else:
             st.write("Anillo de exclusión logística y redirección de cuadrillas")
-            # Mapa de calor difuminado de fondo
             capa_calor = pdk.Layer(
                 "HeatmapLayer", data=df, get_position=["long", "lat"], opacity=0.25,
                 get_weight=1, radiusPixels=80, intensity=1,
@@ -694,7 +736,6 @@ elif perfil_usuario == "Centro de control · Mapa":
             coord = coordenadas_eventos[evento_seleccionado]
             df_evento = pd.DataFrame([coord])
             
-            # Anillo rojo de 800 metros
             capa_exclusion = pdk.Layer(
                 "ScatterplotLayer",
                 data=df_evento,
@@ -708,7 +749,6 @@ elif perfil_usuario == "Centro de control · Mapa":
             )
             capas.append(capa_exclusion)
             
-            # Punto central negro
             capa_centro = pdk.Layer(
                 "ScatterplotLayer",
                 data=df_evento,
@@ -748,7 +788,6 @@ elif perfil_usuario == "Centro de control · Mapa":
                 elif poligono_zona_trabajo is None or poligono_zona_trabajo.is_empty:
                     st.error("No se pudo construir el límite geográfico de la zona.")
                 else:
-                    # Punto de referencia dentro de la zona; los focos se filtran por polígono.
                     punto_base = punto_estacion
                     tolerancia_region = poligono_zona_trabajo.buffer(0.00035)
                     punto_zona = pd.DataFrame([{
@@ -756,7 +795,6 @@ elif perfil_usuario == "Centro de control · Mapa":
                         "empresa": "Punto de referencia aproximado",
                         "long": punto_base[0], "lat": punto_base[1]
                     }])
-                    # Solo se consideran registros dentro del polígono real de la zona.
                     df_ruteo = df[
                         df.apply(
                             lambda r: tolerancia_region.covers(Point(float(r["long"]), float(r["lat"]))),
@@ -764,7 +802,6 @@ elif perfil_usuario == "Centro de control · Mapa":
                         )
                     ].copy()
 
-                    # Se eligen focos densos y representativos, no una muestra aleatoria.
                     focos = puntos_calientes_representativos(
                         df_ruteo, poligono_zona_trabajo, max_puntos=12
                     )
@@ -779,8 +816,6 @@ elif perfil_usuario == "Centro de control · Mapa":
                                 poligono_zona_trabajo, focos,
                                 cantidad=cantidad_cobertura_z5
                             )
-                        # Matriz de distancias por calles. La selección opcional se
-                        # limita por el costo incremental de circulación real.
                         puntos_matriz = [punto_base] + puntos_focos + puntos_cobertura
                         try:
                             matriz = matriz_vial_osrm(puntos_matriz)
@@ -816,9 +851,6 @@ elif perfil_usuario == "Centro de control · Mapa":
                                 datos_ruta.get("routes", [])
                                 if datos_ruta.get("code") == "Ok" else []
                             )
-                            # OSRM calcula por calles, pero no acepta polígonos
-                            # de exclusión. No ocultamos la ruta si el eje vial
-                            # cruza el límite: medimos y comunicamos el desvío.
                             if rutas_candidatas:
                                 candidata = min(
                                     rutas_candidatas,
@@ -873,8 +905,6 @@ elif perfil_usuario == "Centro de control · Mapa":
                                 "ni garantizan recorrer todas las cuadras."
                             )
 
-                        # Los focos elegidos se destacan en blanco con borde azul; el verde queda reservado
-                        # para el punto de disposición.
                         capas.append(pdk.Layer(
                             "ScatterplotLayer", data=focos,
                             get_position=["long", "lat"],
@@ -884,7 +914,6 @@ elif perfil_usuario == "Centro de control · Mapa":
                             stroked=True, filled=True, pickable=True,
                         ))
 
-                        # Marcador de referencia aproximada sobre la ruta.
                         capas.extend(capa_estaciones(datos_et))
 
                         st.markdown(
